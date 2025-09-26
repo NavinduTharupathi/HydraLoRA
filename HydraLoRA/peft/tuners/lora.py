@@ -106,6 +106,7 @@ class LoraModel(torch.nn.Module):
     """
 
     def __init__(self, config, model): # LoraConfig, CasualLM
+        print(f"[DEBUG] LoraModel.__init__ called with config: {config}")
         super().__init__()
         self.peft_config = config
         self.model = model
@@ -114,6 +115,7 @@ class LoraModel(torch.nn.Module):
         self.forward = self.model.forward
 
     def _find_and_replace(self):
+        print(f"[DEBUG] _find_and_replace called with target_modules: {self.peft_config.target_modules}")
         loaded_in_4bit = getattr(self.model, "is_loaded_in_4bit", False)
         loaded_in_8bit = getattr(self.model, "is_loaded_in_8bit", False)
         if (loaded_in_4bit or loaded_in_8bit):
@@ -143,11 +145,14 @@ class LoraModel(torch.nn.Module):
                     is_target_modules_in_base_model = True
                 parent, target, target_name = self._get_submodules(key)
                 bias = target.bias is not None
+                print(f"[DEBUG] Found target module: {key}, type: {type(target)}")
 
-                if isinstance(target, torch.nn.Linear) and self.peft_config.enable_lora is None:
+                if isinstance(target, torch.nn.Linear):
                     new_module = Linear(target.in_features, target.out_features, bias=bias, **kwargs)
-
-                self._replace_module(parent, target_name, new_module, target)
+                    print(f"[DEBUG] Replacing {key} with custom Linear, type: {type(new_module)}")
+                    self._replace_module(parent, target_name, new_module, target)
+                else:
+                    print(f"[DEBUG] Skipping {key} - not a Linear layer, type: {type(target)}")
         if not is_target_modules_in_base_model:
             raise ValueError(
                 f"Target modules {self.peft_config.target_modules} not found in the base model. "

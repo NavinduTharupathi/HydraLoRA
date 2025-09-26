@@ -26,12 +26,22 @@ import math
 import os
 import sys
 from dataclasses import dataclass, field
+
+# Add local peft and transformers to Python path to use HydraLoRA's custom implementations
+current_dir = os.path.dirname(os.path.abspath(__file__))
+peft_path = os.path.join(current_dir, 'peft')
+transformers_path = os.path.join(current_dir, 'transformers')
+if current_dir not in sys.path:
+    sys.path.insert(0, current_dir)
+print(f"Using local PEFT from: {peft_path}")
+print(f"Using local transformers from: {transformers_path}")
 from typing import Optional
 from pathlib import Path
 import datasets
 import torch
 from build_dataset import build_instruction_dataset, DataCollatorForSupervisedDataset
 import transformers
+print(f"[DEBUG] transformers imported from: {transformers.__file__}")
 from transformers import (
     CONFIG_MAPPING,
     AutoConfig,
@@ -39,6 +49,7 @@ from transformers import (
     LlamaForCausalLM,
     LlamaTokenizer,
     AutoTokenizer,
+    AutoModelForCausalLM,
     HfArgumentParser,
     Trainer,
     TrainingArguments,
@@ -50,6 +61,8 @@ from transformers.utils.versions import require_version
 
 from peft import LoraConfig, TaskType, get_peft_model, PeftModel, get_peft_model_state_dict
 from peft.tuners.lora import LoraLayer
+print(f"[DEBUG] PEFT imported from: {get_peft_model.__module__}")
+print(f"[DEBUG] LoraLayer imported from: {LoraLayer.__module__}")
 
 from transformers.trainer_utils import PREFIX_CHECKPOINT_DIR
 
@@ -302,7 +315,7 @@ def main():
                 "Use --overwrite_output_dir to overcome."
             )
         elif last_checkpoint is not None and training_args.resume_from_checkpoint is None:
-            logger.info(
+            print(
                 f"Checkpoint detected, resuming training at {last_checkpoint}. To avoid this behavior, change "
                 "the `--output_dir` or add `--overwrite_output_dir` to train from scratch."
             )
@@ -323,9 +336,9 @@ def main():
         config = CONFIG_MAPPING[model_args.model_type]()
         logger.warning("You are instantiating a new config instance from scratch.")
         if model_args.config_overrides is not None:
-            logger.info(f"Overriding config: {model_args.config_overrides}")
+            print(f"Overriding config: {model_args.config_overrides}")
             config.update_from_string(model_args.config_overrides)
-            logger.info(f"New config: {config}")
+            print(f"New config: {config}")
 
     tokenizer_kwargs = {
         "cache_dir": model_args.cache_dir,
@@ -338,19 +351,22 @@ def main():
         "pad_token": '<unk>'
     }
     
-    if model_args.tokenizer_name:
-        tokenizer = AutoTokenizer.from_pretrained(model_args.tokenizer_name, **tokenizer_kwargs)
-    elif model_args.tokenizer_name_or_path:
-        tokenizer = LlamaTokenizer.from_pretrained(model_args.tokenizer_name_or_path, **tokenizer_kwargs)
-        tokenizer.pad_token = tokenizer.unk_token
-        tokenizer.pad_token_id = tokenizer.unk_token_id
-        assert tokenizer.pad_token == '<unk>'
-        assert tokenizer.pad_token_id == 0
-    else:
-        raise ValueError(
-            "You are instantiating a new tokenizer from scratch. This is not supported by this script."
-            "You can do it from another script, save it, and load it from here, using --tokenizer_name."
-        )
+    # if model_args.tokenizer_name:
+    #     tokenizer = AutoTokenizer.from_pretrained(model_args.tokenizer_name, **tokenizer_kwargs)
+    # elif model_args.tokenizer_name_or_path:
+    #     tokenizer = LlamaTokenizer.from_pretrained(model_args.tokenizer_name_or_path, **tokenizer_kwargs)
+    #     tokenizer.pad_token = tokenizer.unk_token
+    #     tokenizer.pad_token_id = tokenizer.unk_token_id
+    #     assert tokenizer.pad_token == '<unk>'
+    #     assert tokenizer.pad_token_id == 0
+    # else:
+    #     raise ValueError(
+    #         "You are instantiating a new tokenizer from scratch. This is not supported by this script."
+    #         "You can do it from another script, save it, and load it from here, using --tokenizer_name."
+    #     )
+
+    # navindu
+    tokenizer = AutoTokenizer.from_pretrained(model_args.tokenizer_name_or_path, **tokenizer_kwargs)
 
     # if (len(tokenizer)) != 55296:
     #     raise ValueError(f"The vocab size of the tokenizer should be 55296, but found {len(tokenizer)}.\n"
@@ -364,29 +380,29 @@ def main():
         with training_args.main_process_first(desc="loading and tokenization"):
             path = Path(data_args.dataset_dir)
             files = [os.path.join(path,file.name) for file in path.glob("*.json")]
-            logger.info(f"Training files: {' '.join(files)}")
+            print(f"Training files: {' '.join(files)}")
             train_dataset = build_instruction_dataset(
                 data_path=files,
                 tokenizer=tokenizer,
                 max_seq_length=data_args.max_seq_length,
                 data_cache_dir = None,
                 preprocessing_num_workers = data_args.preprocessing_num_workers)
-        logger.info(f"Num train_samples  {len(train_dataset)}")
-        logger.info(f"Training example input: {tokenizer.decode(train_dataset[0]['input_ids'])}")
-        logger.info(f"Training example: {train_dataset[0]}")
+        print(f"Num train_samples  {len(train_dataset)}")
+        print(f"Training example input: {tokenizer.decode(train_dataset[0]['input_ids'])}")
+        print(f"Training example: {train_dataset[0]}")
     if training_args.do_eval:
         with training_args.main_process_first(desc="loading and tokenization"):
             files = [data_args.validation_file]
-            logger.info(f"Evaluation files: {' '.join(files)}")
+            print(f"Evaluation files: {' '.join(files)}")
             eval_dataset = build_instruction_dataset(
                 data_path=files,
                 tokenizer=tokenizer,
                 max_seq_length=data_args.max_seq_length,
                 data_cache_dir = None,
                 preprocessing_num_workers = data_args.preprocessing_num_workers)
-        logger.info(f"Num eval_samples  {len(eval_dataset)}")
-        logger.info(f"Evaluation example input: {tokenizer.decode(eval_dataset[0]['input_ids'])}")
-        logger.info(f"Evaluation example: {eval_dataset[0]}")
+        print(f"Num eval_samples  {len(eval_dataset)}")
+        print(f"Evaluation example input: {tokenizer.decode(eval_dataset[0]['input_ids'])}")
+        print(f"Evaluation example: {eval_dataset[0]}")
 
     torch_dtype = (
         model_args.torch_dtype
@@ -415,42 +431,63 @@ def main():
         load_in_8bit = False
         quantization_config = None
     if quantization_config is not None:
-        logger.info(f"quantization_config:{quantization_config.to_dict()}")
+        print(f"quantization_config:{quantization_config.to_dict()}")
     device_map = {"":int(os.environ.get("LOCAL_RANK") or 0)}
-    model = LlamaForCausalLM.from_pretrained(
+
+    model = AutoModelForCausalLM.from_pretrained(
         model_args.model_name_or_path,
         config=config,
         cache_dir=model_args.cache_dir,
         revision=model_args.model_revision,
         use_auth_token=True if model_args.use_auth_token else None,
         torch_dtype=torch_dtype,
-        # low_cpu_mem_usage=True,
-        # device_map=device_map,
-        load_in_4bit=load_in_4bit,
+        low_cpu_mem_usage=True,
+        device_map="cuda",
+        # load_in_4bit=load_in_4bit,
         load_in_8bit=load_in_8bit,
         quantization_config=quantization_config,
     )
+    # model = LlamaForCausalLM.from_pretrained(
+    #     model_args.model_name_or_path,
+    #     config=config,
+    #     cache_dir=model_args.cache_dir,
+    #     revision=model_args.model_revision,
+    #     use_auth_token=True if model_args.use_auth_token else None,
+    #     torch_dtype=torch_dtype,
+    #     low_cpu_mem_usage=True,
+    #     device_map="cuda",
+    #     # load_in_4bit=load_in_4bit,
+    #     load_in_8bit=load_in_8bit,
+    #     quantization_config=quantization_config,
+    # )
+
+    print("[Model Architecture]")
+    print(model)
     model.enable_input_require_grads()
     if training_args.load_in_kbits in [4, 8]:
         model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=training_args.gradient_checkpointing)
     model.config.use_cache = False
 
     model_vocab_size = model.get_input_embeddings().weight.shape[0]
-    logger.info(f"Model vocab size: {model_vocab_size}")
-    logger.info(f"len(tokenizer):{len(tokenizer)}")
+    print(f"Model vocab size: {model_vocab_size}")
+    print(f"len(tokenizer):{len(tokenizer)}")
     if model_vocab_size != len(tokenizer):
-        logger.info(f"Resize model vocab size to {len(tokenizer)}")
+        print(f"Resize model vocab size to {len(tokenizer)}")
         model.resize_token_embeddings(len(tokenizer))
 
     if training_args.peft_path is not None: # --------------------------> train from the trained lora model
-        logger.info("Peft from pre-trained model")
+        print("Peft from pre-trained model")
 
         model = PeftModel.from_pretrained(model, training_args.peft_path,
             # device_map=device_map
             )
     else: # --------------------------> train from the sketch
-        logger.info("Init new peft model") 
+        print("Init new peft model") 
         target_modules = training_args.trainable.split(',') # lora paras
+        
+        print("[Navindu]")
+        print(target_modules)
+
         modules_to_save = training_args.modules_to_save # not lora paras, but is trainable, i.e., not freeze
         if modules_to_save is not None:
             modules_to_save = modules_to_save.split(',')
@@ -461,9 +498,9 @@ def main():
         lora_nums = training_args.lora_nums
         
         
-        logger.info(f"target_modules: {target_modules}")
-        logger.info(f"lora_rank: {lora_rank}")
-        logger.info(f"lora_nums: {lora_nums}")
+        print(f"target_modules: {target_modules}")
+        print(f"lora_rank: {lora_rank}")
+        print(f"lora_nums: {lora_nums}")
 
 
         peft_config = LoraConfig(
@@ -477,7 +514,9 @@ def main():
             modules_to_save=modules_to_save
             )
         
-        model = get_peft_model(model, peft_config)
+        # Navnidu = uncomment the follwoing
+        # model = get_peft_model(model, peft_config)
+
 
     if training_args.gradient_checkpointing and \
         (not model.modules_to_save or 'embed_tokens' not in model.modules_to_save):
@@ -488,30 +527,42 @@ def main():
             def make_inputs_require_grad(_module, _input, _output):
                 _output.requires_grad_(True)
             model.base_model.get_input_embeddings().register_forward_hook(make_inputs_require_grad)
-    for name, module in model.named_modules():
-        if isinstance(module, LoraLayer):
-            if training_args.bf16:
-                module = module.to(torch.bfloat16)
-            if training_args.fp16:
-                module = module.to(torch.float16)
-        if 'norm' in name:
-            module = module.to(torch.float16)
-        if 'lm_head' in name or 'embed_tokens' in name:
-            if hasattr(module, 'weight'):
-                if training_args.bf16 and module.weight.dtype == torch.float32:
-                    module = module.to(torch.bfloat16)
-                if training_args.fp16 and module.weight.dtype == torch.float32:
-                    module = module.to(torch.float16)
-    model.print_trainable_parameters()
-    logger.info(f"model.modules_to_save: {model.modules_to_save}")
+    
+    # for name, module in model.named_modules():
+    #     if isinstance(module, LoraLayer):
+    #         if training_args.bf16:
+    #             module = module.to(torch.bfloat16)
+    #         if training_args.fp16:
+    #             module = module.to(torch.float16)
+    #     if 'norm' in name:
+    #         module = module.to(torch.float16)
+    #     if 'lm_head' in name or 'embed_tokens' in name:
+    #         if hasattr(module, 'weight'):
+    #             if training_args.bf16 and module.weight.dtype == torch.float32:
+    #                 module = module.to(torch.bfloat16)
+    #             if training_args.fp16 and module.weight.dtype == torch.float32:
+    #                 module = module.to(torch.float16)
+
+    # model.print_trainable_parameters()
+    # print(f"model.modules_to_save: {model.modules_to_save}")
+
     old_state_dict = model.state_dict
-    model.state_dict = (
-        lambda self, *_, **__: get_peft_model_state_dict(self, old_state_dict())
-    ).__get__(model, type(model))
+    # model.state_dict = (
+    #     lambda self, *_, **__: get_peft_model_state_dict(self, old_state_dict())
+    # ).__get__(model, type(model))
     
+
     
+    print("[Navindu]")
+
+    # Freeeze all the model parameters 
     for name, parameters in model.named_parameters():
-        logger.info(f"{name}, :, {parameters.size()},{parameters.requires_grad}")
+        parameters.requires_grad = False
+        
+
+        if "lm_head" in name:
+            parameters.requires_grad = True
+            print(f"{name}, :, {parameters.size()},{parameters.requires_grad}")
 
 
     training_args.remove_unused_columns = False

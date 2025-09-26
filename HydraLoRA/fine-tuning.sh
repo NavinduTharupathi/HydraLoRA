@@ -7,9 +7,17 @@ lr=0.0002
 lora_rank=4
 lora_alpha=32
 lora_trainable="gate_proj,down_proj,up_proj"
-lora_dropout=0.05                 
+# lora_trainable="down_proj"
+# lora_trainable="model.layers.30.mlp.down_proj"
+# lora_trainable="lm_head"
+lora_dropout=0.05 
+
 pretrained_model=meta-llama/Llama-2-7b-hf
 tokenizer_path=meta-llama/Llama-2-7b-hf
+
+# pretrained_model=TinyLlama/TinyLlama-1.1B-Chat-v1.0
+# tokenizer_path=TinyLlama/TinyLlama-1.1B-Chat-v1.0
+
 dataset_dir=/home/navindu/navindu/LoRA/HydraLoRA/HydraLoRA/data/example_data
 validation_file=/home/navindu/navindu/LoRA/HydraLoRA/HydraLoRA/data/example_data/test.json
 per_device_train_batch_size=1
@@ -59,4 +67,4 @@ python HydraLoRA/fine-tuning.py \
     --validation_file ${validation_file} \
     --load_in_kbits 16 \
     --overwrite_output_dir \
-  
+

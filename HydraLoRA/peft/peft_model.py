@@ -31,6 +31,7 @@ from transformers.modeling_outputs import SequenceClassifierOutput, TokenClassif
 from transformers.utils import PushToHubMixin
 
 from .tuners import LoraModel, PrefixEncoder, PromptEmbedding, PromptEncoder
+print(f"[DEBUG] LoraModel imported in peft_model.py from: {LoraModel.__module__}")
 from .utils import (
     TRANSFORMERS_MODELS_TO_PREFIX_TUNING_POSTPROCESS_MAPPING,
     WEIGHTS_NAME,
@@ -44,6 +45,8 @@ from .utils import (
     shift_tokens_right,
 )
 
+
+print(f"[DEBUG] About to define PeftModel class")
 
 class PeftModel(PushToHubMixin, torch.nn.Module):
     """
@@ -75,10 +78,16 @@ class PeftModel(PushToHubMixin, torch.nn.Module):
         self.base_model = model
         self.config = self.base_model.config
         self.modules_to_save = None
+        print(f"[DEBUG] peft_config type: {type(self.peft_config)}")
+        print(f"[DEBUG] isinstance(peft_config, PromptLearningConfig): {isinstance(self.peft_config, PromptLearningConfig)}")
         if isinstance(self.peft_config, PromptLearningConfig):
+            print(f"[DEBUG] Using PromptLearningConfig path")
             self._setup_prompt_encoder()
         else: # --------------> here
+            print(f"[DEBUG] Using LoRA path")
+            print(f"[DEBUG] About to create LoraModel with peft_config: {peft_config}")
             self.base_model = LoraModel(peft_config, model)
+            print(f"[DEBUG] LoraModel created successfully")
         if getattr(self.peft_config, "modules_to_save", None) is not None:
             self.modules_to_save = self.peft_config.modules_to_save
             _set_trainable(self)
