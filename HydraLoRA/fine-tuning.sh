@@ -8,23 +8,23 @@ lora_rank=4
 lora_alpha=32
 lora_trainable="gate_proj,down_proj,up_proj"
 lora_dropout=0.05                 
-pretrained_model= path_to_llama_model
-tokenizer_path= path_to_llama_model
-dataset_dir= data/example_data
-validation_file= data/example_data/test.json
-per_device_train_batch_size= 1
-per_device_eval_batch_size= 1
-gradient_accumulation_steps= 8
-max_seq_length= 1024
-output_dir= path_to_output
+pretrained_model=meta-llama/Llama-2-7b-hf
+tokenizer_path=meta-llama/Llama-2-7b-hf
+dataset_dir=/home/navindu/navindu/LoRA/HydraLoRA/HydraLoRA/data/example_data
+validation_file=/home/navindu/navindu/LoRA/HydraLoRA/HydraLoRA/data/example_data/test.json
+per_device_train_batch_size=1
+per_device_eval_batch_size=1
+gradient_accumulation_steps=8
+max_seq_length=1024
+output_dir="output"
 exp_name=lora_model
 
-lora_b_nums= 4  # Developer-specific, k-means, or DBSCAN et al.
+lora_b_nums=4  # Developer-specific, k-means, or DBSCAN et al.
 
 
 
-CUDA_VISIBLE_DEVICES=1 \
-python   fine-tuning.py \
+CUDA_VISIBLE_DEVICES=0 \
+python HydraLoRA/fine-tuning.py \
     --model_name_or_path ${pretrained_model} \
     --tokenizer_name_or_path ${tokenizer_path} \
     --dataset_dir ${dataset_dir} \
